@@ -16,6 +16,7 @@ documentation are unchanged: see [README-upstream.md](README-upstream.md).
 | `.h` | `[[gnu::always_inline]]` -> `__attribute__((always_inline)) inline` | scoped attributes are GCC 4.8 |
 | `.h` `.cpp` | `decoderState` / `decoderBuffer`: no in-class initialisers | NSDMI is GCC 4.7 |
 | `.cpp` | `nullptr` -> `NULL`, `__builtin_bswap16` -> manual swap | C++11/GCC 4.8 features |
+| `.cpp` | classic charset remap guard: `if (!_cp437 && (c >= 176) && (c < 255)) c++;` | with `cp437(false)` char 255 became glyph 256, i.e. `font[1280..1284]`, 5 bytes past the 1280-byte array (upstream bug) |
 
 The first three rows are functional (they give a parallel-bus driver text at
 145 us/char instead of 1187 us). The rest only make 2.0.0 compile on GCC 4.6.
