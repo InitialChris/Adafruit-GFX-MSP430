@@ -16,6 +16,7 @@ documentation are unchanged: see [README-upstream.md](README-upstream.md).
 | `.h` | `[[gnu::always_inline]]` -> `__attribute__((always_inline)) inline` | scoped attributes are GCC 4.8 |
 | `.h` `.cpp` | `decoderState` / `decoderBuffer`: no in-class initialisers | NSDMI is GCC 4.7 |
 | `.cpp` | `nullptr` -> `NULL`, `__builtin_bswap16` -> manual swap | C++11/GCC 4.8 features |
+| `.h` | `GFXcanvas*` copy ctor/assignment: `= delete` -> private undeclared | `= delete` is C++11: 6 warnings per TU on the GCC 4.6 default (`gnu++98`) |
 | `.cpp` | classic charset remap guard: `if (!_cp437 && (c >= 176) && (c < 255)) c++;` | with `cp437(false)` char 255 became glyph 256, i.e. `font[1280..1284]`, 5 bytes past the 1280-byte array (upstream bug) |
 
 The first three rows are functional (they give a parallel-bus driver text at
