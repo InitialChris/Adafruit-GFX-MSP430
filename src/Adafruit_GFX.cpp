@@ -108,6 +108,10 @@ inline uint8_t *pgm_read_bitmap_ptr(const GFXfont *gfxFont) {
 */
 /**************************************************************************/
 Adafruit_GFX::Adafruit_GFX(int16_t w, int16_t h) : WIDTH(w), HEIGHT(h) {
+  /* MSP430/Energia local change: initialised here instead of in-class because
+   * GCC 4.6 does not support non-static data member initialisers. */
+  decoderState = 0;
+  decoderBuffer = 0;
   _width = WIDTH;
   _height = HEIGHT;
   rotation = 0;
@@ -1494,6 +1498,13 @@ void Adafruit_GFX::drawRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap,
     @param    size  Font magnification level, 1 is 'original' size
 */
 /**************************************************************************/
+/* MSP430/Energia local change: column i (0..4) of the classic 5x8 glyph c,
+ * bit 0 = top row. Used by drivers that stream a whole glyph cell into one
+ * address window instead of opening a window per pixel. */
+uint8_t Adafruit_GFX::glyphColumn(uint8_t c, uint8_t i) {
+  return pgm_read_byte(&font[(uint16_t)c * 5 + i]);
+}
+
 void Adafruit_GFX::drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color,
                             uint16_t bg, uint8_t size) {
   drawChar(x, y, c, color, bg, size, size);
@@ -2355,7 +2366,7 @@ GFXcanvas1::GFXcanvas1(uint16_t w, uint16_t h, bool allocate_buffer)
       WIDTH = HEIGHT = _width = _height = 0;
     }
   } else {
-    buffer = nullptr;
+    buffer = NULL;
   }
 }
 
@@ -2688,7 +2699,7 @@ GFXcanvas8::GFXcanvas8(uint16_t w, uint16_t h, bool allocate_buffer)
       WIDTH = HEIGHT = _width = _height = 0;
     }
   } else
-    buffer = nullptr;
+    buffer = NULL;
 }
 
 /**************************************************************************/
@@ -2935,7 +2946,7 @@ GFXcanvas16::GFXcanvas16(uint16_t w, uint16_t h, bool allocate_buffer)
       WIDTH = HEIGHT = _width = _height = 0;
     }
   } else {
-    buffer = nullptr;
+    buffer = NULL;
   }
 }
 
@@ -3036,7 +3047,7 @@ void GFXcanvas16::byteSwap(void) {
   if (buffer) {
     uint32_t i, pixels = WIDTH * HEIGHT;
     for (i = 0; i < pixels; i++)
-      buffer[i] = __builtin_bswap16(buffer[i]);
+      buffer[i] = (uint16_t)(((buffer[i]) >> 8) | ((buffer[i]) << 8));
   }
 }
 

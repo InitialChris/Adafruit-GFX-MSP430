@@ -8,6 +8,92 @@ Written by Limor Fried/Ladyada for Adafruit Industries.
 BSD license, check license.txt for more information.
 All text above must be included in any redistribution.
 
+---
+
+## MSP430 / Energia fork (this repository)
+
+This is **Adafruit_GFX 2.0.0** with a small set of local changes so it builds and
+runs on **MSP430F5529 with Energia (GCC 4.6.3)**, and so a parallel-bus display
+driver can render text quickly. Everything else is upstream code, untouched.
+
+### Functional changes (needed by the SSD1963_16bit driver)
+
+| File | Change | Why |
+| --- | --- | --- |
+| `src/Adafruit_GFX.h`, `src/Adafruit_GFX.cpp` | added `static uint8_t glyphColumn(uint8_t c, uint8_t i)` | the classic 5x8 font array is `static` inside `glcdfont.c`, so a driver cannot read a glyph column without an accessor |
+| `src/Adafruit_GFX.h` | `drawChar()` (both overloads) made `virtual` | without it `print()` calls `drawChar` statically and a driver can never replace the default glyph loop |
+
+A driver that overrides `drawChar` can then open **one address window per
+glyph** and stream the whole cell into it. On a 16-bit parallel bus, where every
+opened window costs ~40 us, this is the difference between 1 187 us and 145 us
+per character (measured on MSP430F5529 at 25 MHz).
+
+### Compatibility changes (GCC 4.6 / Energia core)
+
+| File | Change | Why |
+| --- | --- | --- |
+| `src/Adafruit_GFX.h` | removed `#include <Adafruit_I2CDevice.h>` and `<Adafruit_SPIDevice.h>` | they belong to the external **BusIO** library and require C++11; the graphics engine does not use them |
+| `src/Adafruit_GFX.h` | virtual destructor also skipped when `ENERGIA_ARCH_MSP430` is defined | `Print` declares `operator delete` private, so the virtual destructor does not compile |
+| `src/Adafruit_GFX.h` | `[[gnu::always_inline]]` -> `__attribute__((always_inline)) inline` | scoped attributes are C++11/GCC 4.8 |
+| `src/Adafruit_GFX.h` | `decoderState` / `decoderBuffer` declared without initialisers | non-static data member initialisers (NSDMI) are GCC 4.7 |
+| `src/Adafruit_GFX.cpp` | those two members initialised in the constructor | consequence of the previous row |
+| `src/Adafruit_GFX.cpp` | `nullptr` -> `NULL` (3 occurrences) | keeps the file valid without C++11 |
+| `src/Adafruit_GFX.cpp` | `__builtin_bswap16(x)` -> `(uint16_t)((x >> 8) \| (x << 8))` | the builtin exists from GCC 4.8 |
+
+### Structural change
+
+`Adafruit_SPITFT.*`, `Adafruit_GrayOLED.*`, `Adafruit_SPITFT_Macros.h` and
+`arch/` were moved to **`optional_spi_i2c/`** (outside `src/`), because they
+require BusIO and are useless for a parallel-bus panel. PlatformIO only compiles
+`src/`, so they are simply ignored. The Arduino/ESP build files
+(`component.mk`, `CMakeLists.txt`) still reference the old paths: this fork is
+meant to be consumed by PlatformIO or by copying `src/`.
+
+### Marker for driver libraries
+
+`src/Adafruit_GFX.h` defines:
+
+```c
+#define ADAFRUIT_GFX_MSP430_PATCHED 1
+```
+
+A driver library can test it to enable its accelerated path and fall back to the
+stock, slower path when it is built against unpatched Adafruit_GFX:
+
+```c
+#if defined(ADAFRUIT_GFX_MSP430_PATCHED)
+  /* one window per glyph, uses glyphColumn() */
+#else
+  Adafruit_GFX::drawChar(x, y, c, color, bg, size_x, size_y);
+#endif
+```
+
+### Using it in a PlatformIO project
+
+```ini
+lib_deps = https://github.com/<you>/Adafruit-GFX-MSP430.git#msp430-2.0.0
+```
+
+The `ENVIRONMENT` must be an Energia/MSP430 one (e.g. `board = lpmsp430f5529`,
+`framework = arduino`). `-std=gnu++0x` is required by this library and by any
+driver that uses C++11 constructs.
+
+### Keeping up with upstream
+
+```bash
+git remote add upstream https://github.com/adafruit/Adafruit-GFX-Library.git
+git fetch upstream
+git rebase upstream/master      # resolve conflicts only in the lines listed above
+```
+
+The changes are deliberately small (9 edits in 2 files) so a rebase is quick.
+
+### License
+
+BSD, as upstream. Original copyright and license text are unchanged
+(`license.txt`, and the header of `src/Adafruit_GFX.cpp`); this fork adds local
+modifications only.
+
 Recent Arduino IDE releases include the Library Manager for easy installation. Otherwise, to download, click the DOWNLOAD ZIP button, uncompress and rename the uncompressed folder Adafruit_GFX. Confirm that the Adafruit_GFX folder contains src/Adafruit_GFX.cpp and src/Adafruit_GFX.h. Place the Adafruit_GFX library folder your ArduinoSketchFolder/Libraries/ folder. You may need to create the Libraries subfolder if its your first library. Restart the IDE.
 
 **You will also need to install the latest Adafruit BusIO library.** Search for "Adafruit BusIO" in the library manager, or install by hand from https://github.com/adafruit/Adafruit_BusIO

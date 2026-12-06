@@ -9,8 +9,15 @@
 #endif
 #include "gfxfont.h"
 
-#include <Adafruit_I2CDevice.h>
-#include <Adafruit_SPIDevice.h>
+/* MSP430/Energia local change: <Adafruit_I2CDevice.h> and <Adafruit_SPIDevice.h>
+ * belong to the external BusIO library and need C++11 features missing in the
+ * Energia core. The graphics engine in this file does not use them. The drivers
+ * that do (Adafruit_SPITFT, Adafruit_GrayOLED, arch/) live in optional_spi_i2c/
+ * so they are never compiled.
+ *
+ * The define below is the marker SSD1963_16bit uses to enable its fast text
+ * path (one address window per glyph instead of one per pixel). */
+#define ADAFRUIT_GFX_MSP430_PATCHED 1
 
 /// A generic graphics superclass that can handle all sorts of drawing. At a
 /// minimum you can subclass and provide drawPixel(). At a maximum you can do a
@@ -19,9 +26,11 @@ class Adafruit_GFX : public Print {
 
 public:
   Adafruit_GFX(int16_t w, int16_t h); // Constructor
-#if !defined(__AVR__)
+#if !defined(__AVR__) && !defined(ENERGIA_ARCH_MSP430)
   // Virtual so deleting a canvas or display through an Adafruit_GFX pointer
   // frees it. Skipped on AVR, where it links malloc/free into every sketch.
+  // MSP430/Energia local change: skipped there too, because Print declares
+  // operator delete private and the virtual destructor would not compile.
   virtual ~Adafruit_GFX() {}
 #endif
 
@@ -127,10 +136,12 @@ public:
                      const uint8_t mask[], int16_t w, int16_t h);
   void drawRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap, uint8_t *mask,
                      int16_t w, int16_t h);
-  void drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg,
-                uint8_t size);
-  void drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg,
-                uint8_t size_x, uint8_t size_y);
+  /* MSP430/Energia local change: virtual, so a display driver can replace the
+   * default pixel-by-pixel glyph loop with a single window write. */
+  virtual void drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color,
+                        uint16_t bg, uint8_t size);
+  virtual void drawChar(int16_t x, int16_t y, uint16_t c, uint16_t color,
+                        uint16_t bg, uint8_t size_x, uint8_t size_y);
   void getTextBounds(const char *string, int16_t x, int16_t y, int16_t *x1,
                      int16_t *y1, uint16_t *w, uint16_t *h, int16_t *xF = NULL,
                      int16_t *yF = NULL);
@@ -314,7 +325,7 @@ public:
     @param  y  Pointer to y coordinate, converted in place
   */
   /************************************************************************/
-  [[gnu::always_inline]] void applyRotation(int16_t *x, int16_t *y) const {
+  __attribute__((always_inline)) inline void applyRotation(int16_t *x, int16_t *y) const {
     int16_t t;
     switch (rotation) {
     case 1:
@@ -399,9 +410,15 @@ protected:
   bool _cp437;          ///< If set, use correct CP437 charset (default is off)
   bool _utf8;           ///< If set, use correct UTF-8 charset (default is off)
   GFXfont *gfxFont;     ///< Pointer to special font
+  /* MSP430/Energia local change: one column (0..4) of the classic 5x8 font,
+   * bit 0 = top row. The font array is static inside glcdfont.c, so a display
+   * driver cannot reach it without an accessor. */
+  static uint8_t glyphColumn(uint8_t c, uint8_t i);
 
-  uint8_t decoderState = 0;   ///< UTF-8 decoder state
-  uint32_t decoderBuffer = 0; ///< Code point being decoded
+  /* MSP430/Energia local change: no in-class initialisers (GCC 4.6 has no
+   * NSDMI); both members are initialised in the constructor instead. */
+  uint8_t decoderState;   ///< UTF-8 decoder state
+  uint32_t decoderBuffer; ///< Code point being decoded
 };
 
 /// A simple drawn button UI element
